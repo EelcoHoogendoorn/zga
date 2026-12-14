@@ -1,0 +1,55 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-and-test:
+    name: Zig 0.17.1 (Linux x86_64)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Install Zig 0.17.1
+        run: |
+          URL=$(python3 -c 'import json, urllib.request; d = json.loads(urllib.request.urlopen("https://ziglang.org/download/index.json").read()); print(d["0.17.1"]["x86_64-linux"]["tarball"])')
+          curl -fsSL "$URL" -o /tmp/zig.tar.xz
+          mkdir -p "$HOME/.local/zig"
+          tar -xf /tmp/zig.tar.xz --strip-components=1 -C "$HOME/.local/zig"
+          echo "$HOME/.local/zig" >> "$GITHUB_PATH"
+
+      - name: Install SPIR-V tools
+        run: sudo apt-get -qq update && sudo apt-get -qq install -y spirv-tools
+
+      - name: Verify toolchain
+        run: |
+          zig version
+          spirv-opt --version | head -n 2
+          spirv-val --version | head -n 2
+
+      - name: Run unit tests
+        run: zig build test --summary all
+
+      - name: Emit assembly (x86_64 and aarch64)
+        run: |
+          zig build asm -Dtarget=x86_64-linux
+          zig build asm -Dtarget=aarch64-linux
+
+      - name: Run shadow benchmark
+        run: zig build bench
+
+      - name: Compile, optimize, and validate native SPIR-V shaders
+        run: |
+          zig build spirv --summary all
+          zig build spirv-naga --summary all
+
+      - name: Build host demo generator
+        run: zig build

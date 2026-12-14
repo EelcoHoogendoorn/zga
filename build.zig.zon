@@ -1,0 +1,13 @@
+.{
+    .name = .zga,
+    .version = "0.1.0",
+    .fingerprint = 0xb62e983a6eceba58,
+    .minimum_zig_version = "0.17.1",
+    .paths = .{
+        "build.zig",
+        "build.zig.zon",
+        "LICENSE",
+        "README.md",
+        "src",
+    },
+}
